@@ -36,6 +36,14 @@
     <div id="qrcode"></div>
 
     <script>
+    // REQUIRED: your free dedicated PayGate API endpoint (get it at
+    // https://paygate.to/white-label-api-custom-domain-guide/#dedicated-endpoint) or your own API domain.
+    // The shared api.paygate.to no longer accepts requests.
+    const PAYGATE_API_DOMAIN = 'api-yourshop-1a2b3c4d5e6f7a8b9c0d1e2f.paygate.to';
+    const API = 'https://' + PAYGATE_API_DOMAIN;
+    // Not set up yet: the placeholder above, or a PayGate address that is not a dedicated endpoint.
+    const API_READY = PAYGATE_API_DOMAIN.indexOf('api-yourshop-') !== 0
+        && (!/(^|\.)paygate\.(to|sbs)$/.test(PAYGATE_API_DOMAIN) || /^api-(?:[a-z0-9]{1,34}-)?[0-9a-f]{24}\.paygate\.to$/.test(PAYGATE_API_DOMAIN));
     const fiatCurrencies = ['USD', 'EUR', 'GBP', 'CAD', 'JPY', 'AED', 'MYR', 'IDR', 'THB', 'CHF', 'SGD', 'RUB', 'ZAR', 'TRY', 'LKR', 'RON', 'BGN', 'HUF', 'CZK', 'PHP', 'PLN', 'UGX', 'MXN', 'INR', 'HKD', 'CNY', 'BRL', 'DKK', 'TWD', 'AUD', 'NGN', 'SEK', 'NOK', 'UAH'];
 
     const fiatSelect = document.getElementById('fiatCurrency');
@@ -90,7 +98,7 @@
         cryptoSelect.disabled = true;
         cryptoSelect.innerHTML = '<option>Loading coins…</option>';
         try {
-            const response = await fetch('https://api.paygate.to/crypto/info.php');
+            const response = await fetch(`${API}/crypto/info.php`);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const info = await response.json();
             populateFromInfo(info);
@@ -104,7 +112,13 @@
         }
     }
 
-    loadCryptoTickers();
+    if (API_READY) {
+        loadCryptoTickers();
+    } else {
+        cryptoSelect.innerHTML = '<option value="">Set PAYGATE_API_DOMAIN first</option>';
+        cryptoSelect.disabled = true;
+        document.getElementById('result').innerHTML = '<p style="color:red">Set PAYGATE_API_DOMAIN in this file to your dedicated PayGate API endpoint (or your own API domain). The shared api.paygate.to no longer accepts requests.</p>';
+    }
 
     document.getElementById('paymentForm').addEventListener('submit', async function(e) {
         e.preventDefault();
@@ -127,7 +141,7 @@
 
         try {
             // Convert fiat to crypto
-            const convertResponse = await fetch(`https://api.paygate.to/crypto/${cryptoTicker}/convert.php?from=${fiatCurrency}&value=${amount}`);
+            const convertResponse = await fetch(`${API}/crypto/${cryptoTicker}/convert.php?from=${fiatCurrency}&value=${amount}`);
             const convertData = await convertResponse.json();
 
             if (convertData.status !== 'success') {
@@ -137,7 +151,7 @@
 
             const cryptoAmount = convertData.value_coin;
 			
-		    const infoResponse = await fetch(`https://api.paygate.to/crypto/${cryptoTicker}/info.php`);
+		    const infoResponse = await fetch(`${API}/crypto/${cryptoTicker}/info.php`);
             const infoData = await infoResponse.json();
 			if (!infoData || !infoData.minimum) {
             spinner.style.display = 'none';
@@ -152,7 +166,7 @@
             }
 
             // Generate wallet address
-            const walletResponse = await fetch(`https://api.paygate.to/crypto/${cryptoTicker}/wallet.php?address=${merchantWallet}&callback=${encodeURIComponent(callbackUrl)}`);
+            const walletResponse = await fetch(`${API}/crypto/${cryptoTicker}/wallet.php?address=${encodeURIComponent(merchantWallet)}&callback=${encodeURIComponent(callbackUrl)}`);
          // Check HTTP status
         if (!walletResponse.ok) {
 		spinner.style.display = 'none';
@@ -168,7 +182,7 @@
             const paymentAddress = walletData.address_in;
 
             // Generate QR code
-            const qrResponse = await fetch(`https://api.paygate.to/crypto/${cryptoTicker}/qrcode.php?address=${paymentAddress}`);
+            const qrResponse = await fetch(`${API}/crypto/${cryptoTicker}/qrcode.php?address=${paymentAddress}`);
             const qrData = await qrResponse.json();
 
             if (qrData.status !== 'success') {
